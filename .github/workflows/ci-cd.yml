@@ -1,4 +1,4 @@
-name: Java CI/CD Pipeline
+name: CI/CD Pipeline with MySQL
 
 on:
   push:
@@ -13,44 +13,59 @@ jobs:
     services:
       mysql:
         image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: QAProject
         ports:
           - 3306:3306
+        env:
+          MYSQL_ROOT_PASSWORD: K@v!09171234
+          MYSQL_DATABASE: QAProject
+          MYSQL_USER: root
+          MYSQL_PASSWORD: K@v!09171234
         options: >-
-          --health-cmd="mysqladmin ping -h localhost"
+          --health-cmd="mysqladmin ping --silent"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=3
 
     steps:
-      - name: Checkout code
+      # Step 1: Checkout project code
+      - name: Checkout repository
         uses: actions/checkout@v3
 
+      # Step 2: Set up JDK
       - name: Set up JDK 17
         uses: actions/setup-java@v3
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Build project with Maven
-        run: |
-          mvn clean install -DskipTests=false \
-            -Dspring.datasource.url=jdbc:mysql://127.0.0.1:3306/QAProject?useSSL=false&allowPublicKeyRetrieval=true \
-            -Dspring.datasource.username=root \
-            -Dspring.datasource.password=root
+      # Step 3: Wait for MySQL to start
+      - name: Wait for MySQL
+        run: sleep 20
 
-      - name: Run unit tests
-        run: |
-          mvn test \
-            -Dspring.datasource.url=jdbc:mysql://127.0.0.1:3306/QAProject?useSSL=false&allowPublicKeyRetrieval=true \
-            -Dspring.datasource.username=root \
-            -Dspring.datasource.password=root
+      # Step 4: Build Project
+      - name: Build Project
+        run: mvn clean install -DskipTests=false
 
-      - name: Run REST Assured API tests
-        run: |
-          mvn verify \
-            -Dspring.datasource.url=jdbc:mysql://127.0.0.1:3306/QAProject?useSSL=false&allowPublicKeyRetrieval=true \
-            -Dspring.datasource.username=root \
-            -Dspring.datasource.password=root
+      # Step 5: Run Unit Tests
+      - name: Run Unit Tests
+        run: mvn test
+
+      # Step 6: Run BDD Tests (Cucumber)
+      - name: Run BDD Tests
+        run: mvn verify -Dcucumber.options="--tags @BDD"
+
+      # Step 7: Run Selenium UI Tests (Headless Chrome)
+      - name: Run Selenium UI Tests
+        run: mvn test -Dtest=*SeleniumTest
+
+      # Step 8: Run API Tests (REST Assured)
+      - name: Run API Tests
+        run: mvn test -Dtest=*ApiTest
+
+      # Step 9: Archive Test Results
+      - name: Archive Test Results
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: test-results
+          path: target/surefire-reports/
